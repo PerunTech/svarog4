@@ -2799,8 +2799,10 @@ public abstract class SvCore implements ISvCore, java.lang.AutoCloseable {
 				if (accessType.getAccessLevelValue() >= accessLevel.getAccessLevelValue()) {
 					hasAccess = true;
 					try {
-						subCfgDbx.addDbSearchItem(
-								new DbSearchCriterion(cfgFieldName, DbCompareOperand.EQUAL, permItem.getKey()));
+						DbSearchCriterion criterion = new DbSearchCriterion(cfgFieldName, DbCompareOperand.EQUAL,
+								permItem.getKey());
+						criterion.setNextCritOperand(DbLogicOperand.OR.toString());
+						subCfgDbx.addDbSearchItem(criterion);
 					} catch (SvException e) {
 					}
 				}
