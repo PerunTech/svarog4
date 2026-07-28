@@ -400,6 +400,10 @@ public class JsonIO {
 						}
 
 					} else {
+						// if the variable is not primitive, check if has a
+						// predefined
+						// method with returns MembersJson class, if it does get
+						// the json
 						addComplexObject(jsonObject, fieldName, fieldValue, exParams, isSimple);
 					}
 				}
