@@ -21,6 +21,7 @@ import java.lang.reflect.ParameterizedType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -77,14 +78,12 @@ public class JsonIO {
 	}
 
 	/**
-	 * A function that returns the Java primitive type for a specific class from
-	 * a JsonElement The function can convert: String,
+	 * A function that returns the Java primitive type for a specific class from a
+	 * JsonElement The function can convert: String,
 	 * Boolean,Integer,Long,Double,Float,BigDecimal,BigInteger DateTime and Enum
 	 * 
-	 * @param clazz
-	 *            The class type of the object which should be assigned
-	 * @param jsonElement
-	 *            The JsonElemen from which the value should be converted
+	 * @param clazz       The class type of the object which should be assigned
+	 * @param jsonElement The JsonElemen from which the value should be converted
 	 * @return Object of the same type as clazz
 	 * @throws ClassNotFoundException
 	 */
@@ -235,14 +234,13 @@ public class JsonIO {
 	}
 
 	/**
-	 * Function to get the JsonObject from an object via reflection. The
-	 * function tries to get the predefined getter method for retrieving a
-	 * MembersJson object from the class. If it can get the MembersJson object
-	 * then tries to invoke the method "getMembersToJson" on the MembersJson
-	 * object in order to get the JsonObject for the Object obj
+	 * Function to get the JsonObject from an object via reflection. The function
+	 * tries to get the predefined getter method for retrieving a MembersJson object
+	 * from the class. If it can get the MembersJson object then tries to invoke the
+	 * method "getMembersToJson" on the MembersJson object in order to get the
+	 * JsonObject for the Object obj
 	 * 
-	 * @param obj
-	 *            The Object from which the JsonObject should be retrieved
+	 * @param obj The Object from which the JsonObject should be retrieved
 	 * @return The JsonObject for the obj parameter
 	 */
 	private JsonObject getMembersJsonImpl(String startsWith, Object obj, JsonObject exParams, Boolean isSimple) {
@@ -281,11 +279,9 @@ public class JsonIO {
 	/**
 	 * Legacy override to return always the complex JSON
 	 * 
-	 * @param startsWith
-	 *            A string prefix for each of the fields which we need in the
-	 *            JSON
-	 * @param obj
-	 *            A object whose fields should be converted to JSON
+	 * @param startsWith A string prefix for each of the fields which we need in the
+	 *                   JSON
+	 * @param obj        A object whose fields should be converted to JSON
 	 * @return A JsonObject variable generated from the class
 	 */
 
@@ -294,17 +290,14 @@ public class JsonIO {
 	}
 
 	/**
-	 * A function which iterates over the member fields of the Object obj
-	 * searching for ones starting with String startsWith. Then the set of
-	 * fields used for building a Json is used to populate a JsonObject. If you
-	 * use an empty string as parameter startsWith, it will serialize all
-	 * fields.
+	 * A function which iterates over the member fields of the Object obj searching
+	 * for ones starting with String startsWith. Then the set of fields used for
+	 * building a Json is used to populate a JsonObject. If you use an empty string
+	 * as parameter startsWith, it will serialize all fields.
 	 * 
-	 * @param startsWith
-	 *            A string prefix for each of the fields which we need in the
-	 *            JSON
-	 * @param obj
-	 *            A object whose fields should be converted to JSON
+	 * @param startsWith A string prefix for each of the fields which we need in the
+	 *                   JSON
+	 * @param obj        A object whose fields should be converted to JSON
 	 * @return A JsonObject variable generated from the class
 	 */
 	public JsonObject getMembersToJson(String startsWith, Object obj, JsonObject exParams, Boolean isSimple) {
@@ -332,8 +325,8 @@ public class JsonIO {
 					e.printStackTrace();
 				}
 
-				// try to add the primitives to the JSON
-				// if it fails, the variable is not primitive!
+				// try to add the primitives to the JSON; if it fails, the variable is not
+				// primitive!
 				if (!addPrimitiveProperty(jsonObject, memberFields[i].getType(), fieldName, fieldValue, exParams)) {
 
 					// test if it is an array and iterate over it
@@ -367,41 +360,56 @@ public class JsonIO {
 							JsonArray arr = new JsonArray();
 							JsonObject jObj = null;
 							for (Entry<?, ?> entry : ((Map<?, ?>) fieldValue).entrySet()) {
-								if (entry.getValue() != null) {
-									// if we need to get a simple JSON don't go
-									// with the complex object route
-									if (!isSimple) {
-										jObj = new JsonObject();
-										Boolean isPrimitive = addPrimitiveProperty(jObj, entry.getValue().getClass(),
-												entry.getKey().toString(), entry.getValue(), null);
-										if (!isPrimitive)
-											addComplexObject(jObj, entry.getKey().toString(), entry.getValue(),
-													exParams, isSimple);
-										arr.add(jObj);
-									} else {
-										addPrimitiveProperty(jsonObject, entry.getValue().getClass(),
-												entry.getKey().toString(), entry.getValue(), null);
-									}
+								if (entry.getValue() == null)
+									continue;
 
+								Object entryVal = entry.getValue();
+								String entryKey = entry.getKey().toString();
+
+								if (!isSimple) {
+									jObj = new JsonObject();
+									Boolean isPrimitive = addPrimitiveProperty(jObj, entryVal.getClass(), entryKey,
+											entryVal, null);
+									if (!isPrimitive)
+										addComplexObject(jObj, entryKey, entryVal, exParams, isSimple);
+									arr.add(jObj);
+								} else {
+									Boolean isPrimitive = addPrimitiveProperty(jsonObject, entryVal.getClass(),
+											entryKey, entryVal, null);
+									if (!isPrimitive) {
+										if (entryVal instanceof Collection<?>) {
+											StringBuilder sb = new StringBuilder();
+											for (Object item : (Collection<?>) entryVal) {
+												if (item == null)
+													continue;
+												if (sb.length() > 0)
+													sb.append(";");
+												sb.append(item.toString());
+											}
+											jsonObject.addProperty(entryKey, sb.toString());
+										} else {
+											log4j.warn("toSimpleJson: unhandled value type "
+													+ entryVal.getClass().getName() + " for key " + entryKey
+													+ " — field omitted from simple JSON output");
+										}
+									}
 								}
 							}
 							if (!isSimple)
 								jsonObject.add(fieldName, arr);
-
 						}
+
 					} else {
 						// if the variable is not primitive, check if has a
 						// predefined
 						// method with returns MembersJson class, if it does get
 						// the json
 						addComplexObject(jsonObject, fieldName, fieldValue, exParams, isSimple);
-
 					}
 				}
-				;
-
 			}
 		}
+
 		if (isSimple)
 			classObject = jsonObject;
 		else
@@ -414,20 +422,15 @@ public class JsonIO {
 	/**
 	 * Serialising a DbDataObject to a row format JSON element
 	 * 
-	 * @param startsWith
-	 *            A string prefix for each of the fields which we need in the
-	 *            JSON. If left empty it will serialise all primitive fields
-	 *            (except final, static, private)
-	 * @param obj
-	 *            The DbDataObject instance which is subject of serialisation
-	 * @param objTypeDbt
-	 *            DbDataArray type of object describing the repo fields
-	 * @param objTypeDbf
-	 *            DbDataArray type of object describing the fields in the Values
-	 *            Map
-	 * @param exParams
-	 *            A Map containing additional formatting parameters like
-	 *            date/time format
+	 * @param startsWith A string prefix for each of the fields which we need in the
+	 *                   JSON. If left empty it will serialise all primitive fields
+	 *                   (except final, static, private)
+	 * @param obj        The DbDataObject instance which is subject of serialisation
+	 * @param objTypeDbt DbDataArray type of object describing the repo fields
+	 * @param objTypeDbf DbDataArray type of object describing the fields in the
+	 *                   Values Map
+	 * @param exParams   A Map containing additional formatting parameters like
+	 *                   date/time format
 	 * @return
 	 */
 	private JsonObject getRowFromDbObject(String startsWith, DbDataObject obj, DbDataArray objTypeDbt,
@@ -478,7 +481,7 @@ public class JsonIO {
 				 * obj.getObject_type()).getVal("GUI_METADATA")));
 				 */
 				if (fieldValue == null)
-					cell.add((Boolean)null);
+					cell.add((Boolean) null);
 				else
 					addPrimitiveArrayItem(cell, memberFields[i].getType(), fieldValue, exParams);
 				if (exParams != null)
@@ -526,18 +529,15 @@ public class JsonIO {
 	}
 
 	/**
-	 * A method which returns a JSON formated table if the object is
-	 * DbDataArray. It iterates over the member fields of the Objects in the
-	 * Items obj searching for ones starting with String startsWith. Then the
-	 * set of fields used for building a Json is used to populate a JsonObject.
-	 * If you use an empty string as parameter startsWith, it will serialize all
-	 * fields.
+	 * A method which returns a JSON formated table if the object is DbDataArray. It
+	 * iterates over the member fields of the Objects in the Items obj searching for
+	 * ones starting with String startsWith. Then the set of fields used for
+	 * building a Json is used to populate a JsonObject. If you use an empty string
+	 * as parameter startsWith, it will serialize all fields.
 	 * 
-	 * @param startsWith
-	 *            A string prefix for each of the fields which we need in the
-	 *            JSON
-	 * @param obj
-	 *            A object whose fields should be converted to JSON
+	 * @param startsWith A string prefix for each of the fields which we need in the
+	 *                   JSON
+	 * @param obj        A object whose fields should be converted to JSON
 	 * @return A JsonObject variable generated from the class
 	 */
 	@SuppressWarnings("deprecation")
@@ -771,14 +771,11 @@ public class JsonIO {
 	 * A function to set a member of a class to a specified value from a
 	 * JsonElement.
 	 * 
-	 * @param field
-	 *            The field which is set
-	 * @param targetObject
-	 *            The object to which the field belongs
-	 * @param jsonElement
-	 *            The JsonElement from which the value is set
-	 * @return True if the field is set correctly, False if the field could not
-	 *         be set
+	 * @param field        The field which is set
+	 * @param targetObject The object to which the field belongs
+	 * @param jsonElement  The JsonElement from which the value is set
+	 * @return True if the field is set correctly, False if the field could not be
+	 *         set
 	 * @throws IllegalArgumentException
 	 * @throws IllegalAccessException
 	 * @throws InstantiationException
