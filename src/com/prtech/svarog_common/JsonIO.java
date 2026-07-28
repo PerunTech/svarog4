@@ -34,6 +34,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.prtech.svarog.SvConf;
 import com.prtech.svarog.svCONST;
 
 import org.apache.logging.log4j.LogManager;
@@ -379,11 +380,12 @@ public class JsonIO {
 									if (!isPrimitive) {
 										if (entryVal instanceof Collection<?>) {
 											StringBuilder sb = new StringBuilder();
+											String sep = SvConf.getMultiSelectSeparator();
 											for (Object item : (Collection<?>) entryVal) {
 												if (item == null)
 													continue;
 												if (sb.length() > 0)
-													sb.append(";");
+													sb.append(sep);
 												sb.append(item.toString());
 											}
 											jsonObject.addProperty(entryKey, sb.toString());
