@@ -24,6 +24,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.prtech.svarog.Sv;
 import com.prtech.svarog.SvException;
 import com.prtech.svarog.svCONST;
 
@@ -164,7 +167,6 @@ public class DbDataArray extends Jsonable {
 		return items.isEmpty();
 	}
 
-	
 	public DbDataObject get(int index) {
 		return items.get(index);
 	}
@@ -533,10 +535,10 @@ public class DbDataArray extends Jsonable {
 	 * Method for getting distinct values for some DbDataArray for appropriate
 	 * columns
 	 * 
-	 * @param listOfColumns List of column/field names for which the distinct count should
-	 *                be done
-	 * @return fieldsPerObjectType where key is the field name and value
-	 *         is the list of the distinct-ed object by the appropriate key
+	 * @param listOfColumns List of column/field names for which the distinct count
+	 *                      should be done
+	 * @return fieldsPerObjectType where key is the field name and value is the list
+	 *         of the distinct-ed object by the appropriate key
 	 * @throws SvException Pass-thru of any underlying SvException
 	 */
 	public Map<String, List<Object>> getDistinctValuesPerColumns(List<String> listOfColumns,
@@ -592,4 +594,21 @@ public class DbDataArray extends Jsonable {
 		return result;
 	}
 
+	/**
+	 * Static method to create an populate a DbDataArray from a valid JSON String
+	 * @param jsonStr The JSON String containing the {@link DbDataArray}
+	 * @return Valid DbDataArray object
+	 * @throws SvException Exception of type: "system.error.invalid_json"
+	 */
+	public static DbDataArray fromJsonString(String jsonStr) throws SvException {
+		DbDataArray dba = new DbDataArray();
+		try {
+			Gson g = new Gson();
+			dba.fromJson(g.fromJson(jsonStr, JsonObject.class));
+			return dba;
+		} catch (Exception e) {
+			throw (new SvException(Sv.Exceptions.INVALID_JSON, svCONST.systemUser, e));
+		}
+
+	}
 }

@@ -144,6 +144,7 @@ public class SvarogInstall {
 	public static final String masterLabelsPath = "labels/";
 	public static final String masterSecurityPath = "security/";
 	public static final String jsonTablesPath = "tables/";
+	public static final String userConfigObjectsPath = "config/";
 	public static final String masterCodesPath = "com/prtech/svarog/codes/";
 	public static final String fileListName = "file_list.txt";
 	public static final String sdiGridFile = "grid.json";
@@ -1173,6 +1174,7 @@ public class SvarogInstall {
 			log4j.error("Error deleting conf resources ", e);
 		}
 
+		// load json tables configuration from all external files
 		Map<String, String> jsonTables = DbInit
 				.loadTextFilesFromDir(SvConf.getParam(AutoProcessor.AUTO_DEPLOY_DIR_PROPERTY), jsonTablesPath, "json");
 
@@ -1191,6 +1193,9 @@ public class SvarogInstall {
 			log4j.error("Error verifying tables. " + errorMessage);
 			return -1;
 		}
+
+		// Verify if all config tables have a VERSION
+		allTables = DbInit.ensureVersionFieldExists(allTables);
 
 		// Load all available table configurations
 		allTables = DbInit.applyDbDataTableExtensions(allTables);
@@ -1319,6 +1324,13 @@ public class SvarogInstall {
 				log4j.error("Svarog master records " + operation + " failed");
 				return -2;
 			}
+
+			// do the upgrade of user configurations (tables with flag configuration)
+			if (isSvarogInstalled() && !SvarogInstall.upgradeUserConfigurations()) {
+				log4j.error("Upgrade user configuration records " + operation + " failed");
+				return -2;
+			}
+
 			if (upgradeGrid() != 0) {
 				log4j.error("Svarog grid upgrade failed");
 				return -2;
@@ -1357,6 +1369,103 @@ public class SvarogInstall {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * Method to extract configuration objects from the external libraries which
+	 * contain svarog type configuration records and upgrade them.
+	 * 
+	 * @return
+	 */
+	private static boolean upgradeUserConfigurations() {
+
+		// load json tables configuration from all external files
+		Map<String, String> userObjectsSrc = DbInit.loadTextFilesFromDir(
+				SvConf.getParam(AutoProcessor.AUTO_DEPLOY_DIR_PROPERTY), userConfigObjectsPath, "json");
+
+		for (Entry<String, String> e : userObjectsSrc.entrySet()) {
+			String cfgRecord = e.getValue();
+			try {
+				DbDataArray dba = DbDataArray.fromJsonString(cfgRecord);
+				DbDataObject dbtTemp = extractDbt(dba.getItems());
+				DbDataObject dbt = SvCore.getDbtByName(dbtTemp.getAsString(Sv.TABLE_NAME));
+				int count = upgradeConfigurationRecords(dba.getItems(), dbt);
+				log4j.info("Upgraded " + count + " user configuration objects from: " + e.getKey());
+			} catch (Exception ex) {
+				log4j.error("Error parsing user configuration from: " + e.getKey(), e);
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Perform upgrade of the user configuration records records as per the list of
+	 * items
+	 * 
+	 * @param items
+	 * @param dbt
+	 * @throws SvException
+	 */
+	private static int upgradeConfigurationRecords(ArrayList<DbDataObject> items, DbDataObject dbt) throws SvException {
+		String configFieldName = dbt.getAsString(Sv.CONFIG_UNQ_ID);
+
+		try (SvReader svr = new SvReader()) {
+			DbDataArray dbaToSave = new DbDataArray();
+			// process all config items and add to new array to save
+			for (DbDataObject newCfg : items) {
+				String unqCfgCode = newCfg.getAsString(configFieldName);
+				newCfg.setObjectType(dbt.getObjectId());
+				DbDataObject existingCfg = svr.getObjectByUnqConfId(unqCfgCode, dbt);
+				if (existingCfg != null) {
+					newCfg.setObjectId(existingCfg.getObjectId());
+					newCfg.setPkid(existingCfg.getPkid());
+					Long oldVersion = existingCfg.hasVal(Sv.VERSION) ? existingCfg.getAsLong(Sv.VERSION)
+							: Long.valueOf(0L);
+					Long newVersion = newCfg.hasVal(Sv.VERSION) ? newCfg.getAsLong(Sv.VERSION) : Long.valueOf(0L);
+					// check if the config contains higher version, if not skip it
+					if (newVersion <= oldVersion)
+						continue;
+				} else {
+					newCfg.setObjectId(0L);
+					newCfg.setPkid(0L);
+					newCfg.setVal(Sv.VERSION, 0);
+				}
+				dbaToSave.addDataItem(newCfg);
+			}
+			// try to save the list of new configs and commit;
+			if (dbaToSave.getItems().size() > 0)
+				try (SvWriter svw = new SvWriter(svr)) {
+					svw.saveObject(dbaToSave);
+					svw.dbCommit();
+					return dbaToSave.getItems().size();
+				}
+		}
+		return 0;
+
+	}
+
+	/**
+	 * Method to extract the record of OBJECT_TYPE_TABLE from the array
+	 * 
+	 * @param items The array of DbDataObjects from which to extract the type
+	 * @return the table descriptor of the array
+	 * @throws SvException
+	 */
+	private static DbDataObject extractDbt(ArrayList<DbDataObject> items) throws SvException {
+		Iterator<DbDataObject> it = items.iterator();
+		DbDataObject dbtTemp = null;
+		while (it.hasNext()) {
+			DbDataObject dbo = it.next();
+			if (dbo.getObjectType().equals(svCONST.OBJECT_TYPE_TABLE)) {
+				if (dbtTemp == null)
+					dbtTemp = dbo;
+				else
+					throw (new SvException(Sv.Exceptions.DUPLICATE_TYPE, svCONST.systemUser));
+				it.remove();
+			}
+		}
+		return dbtTemp;
 	}
 
 	/**

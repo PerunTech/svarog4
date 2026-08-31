@@ -53,6 +53,8 @@ public class Sv {
 		public static final String NOT_AUTHORISED = "system.error.not_authorised";
 		public static final String SWITCH_USER_SYSTEM = "system.error.cant_switch_system_user";
 		public static final String NO_USER_FOUND = "system.error.no_user_found";
+		public static final String INVALID_JSON = "system.error.invalid_json";
+		public static final String DUPLICATE_TYPE = "system.error.duplicate_type_cfg";;
 
 		private Exceptions() {
 		}
@@ -175,7 +177,7 @@ public class Sv {
 	public static final String STACK_TRACE = "getStackTrace";
 	public static final String INIT = "<init>";
 	public static final SvCharId SCHEMA = new SvCharId("SCHEMA");
-	//public static final String SCHEMA = ("SCHEMA");
+	// public static final String SCHEMA = ("SCHEMA");
 	public static final String FIELD = "FIELD";
 	public static final SvCharId CONFIG_TYPE_ID = new SvCharId("config_type_id");
 	public static final SvCharId REPO_TABLE = new SvCharId("REPO_TABLE");
@@ -304,5 +306,7 @@ public class Sv {
 	public static final String SYSTEM_TABLE = "SYSTEM_TABLE";
 	public static final String USE_CACHE = "USE_CACHE";
 	public static final String CONFIG_RELATION_ID = "CONFIG_RELATION_ID";
+	public static final String CONFIG_RELATION_NAME = "CONFIG_RELATION_NAME";
+	public static final String CONFIG_TYPE_NAME = "CONFIG_TYPE_NAME";
 
 }

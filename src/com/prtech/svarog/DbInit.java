@@ -8031,4 +8031,47 @@ public class DbInit {
 		return "";
 
 	}
+
+	/**
+	 * Method to create a DbDataTable extension for a table in order to add a
+	 * Version field
+	 * 
+	 * @param baseTableName   The original table name
+	 * @param baseTableSchema The original table schema
+	 * @return The DbDataTableExtension containing an update to the Version field.
+	 */
+	public static DbDataTableExtension getVersionFieldExtension(String baseTableName, String baseTableSchema) {
+		DbDataTableExtension dbe = new DbDataTableExtension();
+		DbDataField dbf9 = new DbDataField();
+		dbf9.setDbFieldName(Sv.VERSION);
+		dbf9.setDbFieldType(DbFieldType.NUMERIC);
+		dbf9.setDbFieldSize(6);
+		dbf9.setDbFieldScale(0);
+		dbf9.setIsNull(false);
+		dbf9.setSort_order(101);
+		dbf9.setLabel_code(Sv.MASTER_REPO + Sv.DOT + "version");
+		dbe.setBaseSchema(baseTableSchema);
+		dbe.setBaseTableName(baseTableName);
+		dbe.addDbDataField(dbf9);
+		return dbe;
+
+	}
+
+	public static Map<String, List<DbDataTable>> ensureVersionFieldExists(Map<String, List<DbDataTable>> allTables) {
+		for (Entry<String, List<DbDataTable>> dbts : allTables.entrySet()) {
+			List<DbDataTable> dbeVersions = new ArrayList<DbDataTable>();
+			
+			Iterator<DbDataTable> it = dbts.getValue().iterator();
+			while (it.hasNext()) {
+				DbDataTable dbt = it.next();
+				if (!(dbt instanceof DbDataTableExtension) && dbt.getIsConfigTable() && !dbt.getIsSystemTable()) {
+					DbDataTableExtension dbv = getVersionFieldExtension(dbt.getDbTableName(), dbt.getDbSchema());
+					dbeVersions.add(dbv);
+				}
+			}
+			dbts.getValue().addAll(dbeVersions);
+		}
+		return allTables;
+	}
+
 }
