@@ -136,8 +136,7 @@ public class DbDataObject extends Jsonable {
 	}
 
 	public boolean hasVal(String key) {
-		return values.containsKey(key) && values.get(key) != null;
-
+		return values.get(new SvCharId(key)) != null;
 	}
 
 	public Object getRepoVal(String key) {
