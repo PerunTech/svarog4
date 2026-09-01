@@ -8047,7 +8047,7 @@ public class DbInit {
 		dbf9.setDbFieldType(DbFieldType.NUMERIC);
 		dbf9.setDbFieldSize(6);
 		dbf9.setDbFieldScale(0);
-		dbf9.setIsNull(false);
+		dbf9.setIsNull(true);
 		dbf9.setSort_order(101);
 		dbf9.setLabel_code(Sv.MASTER_REPO + Sv.DOT + "version");
 		dbe.setBaseSchema(baseTableSchema);
