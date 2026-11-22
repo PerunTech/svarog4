@@ -1036,6 +1036,9 @@ public class SvWriter extends SvCore {
 		DbDataObject dbo = DbCache.getObject(objectId, objectTypeId);
 		if (dbo != null)
 			cacheCleanup(dbo);
+		else if (Long.valueOf(svCONST.OBJECT_TYPE_SCHEDULER).equals(objectTypeId))
+			// Reload even when a cluster notification refers to an uncached job.
+			SvScheduler.setReloadRequested(true);
 	}
 
 	/**
@@ -1079,6 +1082,9 @@ public class SvWriter extends SvCore {
 					DbCache.addObject(dboRefresh);
 			}
 		}
+
+		if (Long.valueOf(svCONST.OBJECT_TYPE_SCHEDULER).equals(objectType))
+			SvScheduler.setReloadRequested(true);
 
 	}
 

@@ -1350,6 +1350,7 @@ public abstract class SvCore implements ISvCore, java.lang.AutoCloseable {
 			public void run() {
 				try {
 					log4j.info("Shutting down svarog");
+					SvarogDaemon.stopScheduler();
 					// Svarog shut down executing list of executors
 					if (SvConf.isClusterEnabled()) {
 						log4j.info("Shutting down the cluster infrastructure");

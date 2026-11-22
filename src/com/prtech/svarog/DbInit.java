@@ -356,7 +356,244 @@ public class DbInit {
 
 		return dbt;
 	}
+	/**
+	 * Scheduler configuration. All targets are resolved through SvExecManager.
+	 *
+	 * SCHEDULE_TYPE: ONCE, MINUTELY, HOURLY, DAILY, WEEKLY, MONTHLY,
+	 * QUARTERLY, YEARLY, CRON, CALENDAR, FIXED_RATE, FIXED_DELAY, ON_STARTUP.
+	 * Named calendar schedules use START_DATE as their local-time anchor.
+	 * CRON uses a five-field expression: minute hour day-of-month month weekday.
+	 * CALENDAR uses CALENDAR_FIELD/CALENDAR_AMOUNT for custom calendar intervals.
+	 * FIXED_RATE measures between starts; FIXED_DELAY measures from completion.
+	 * ON_STARTUP refers to the Svarog scheduler lifecycle, not operating-system boot.
+	 * All definitions may have START_DATE/END_DATE validity boundaries.
+	 *
+	 * MISFIRE_POLICY: SKIP or FIRE_ONCE (coalesce missed occurrences).
+	 * These fields describe the runtime contract; schema creation does not
+	 * implement expression parsing or missed-run recovery.
+	 */
+	private static DbDataTable getMasterScheduler() {
+		DbDataTable dbt = new DbDataTable();
+		dbt.setDbTableName(Sv.REPO_TABLE_NAME + "_scheduler");
+		dbt.setDbRepoName(Sv.MASTER_REPO_NAME);
+		dbt.setDbSchema(Sv.DEFAULT_SCHEMA);
+		dbt.setIsSystemTable(true);
+		dbt.setObjectId(svCONST.OBJECT_TYPE_SCHEDULER);
+		dbt.setIsRepoTable(false);
+		dbt.setIsConfigTable(true);
+		dbt.setConfigColumnName("NAME");
+		dbt.setLabel_code(Sv.MASTER_REPO + Sv.DOT + "scheduler");
+		dbt.setUse_cache(false);
 
+		DbDataField pkid = schedulerField(Sv.PKID, DbFieldType.NUMERIC, 18, false);
+		pkid.setIsPrimaryKey(true);
+		pkid.setLabel_code(Sv.MASTER_REPO + Sv.DOT + Sv.TABLE_META_PKID);
+		DbDataField name = schedulerField("NAME", DbFieldType.NVARCHAR, 100, false);
+		name.setIsUnique(true);
+
+		dbt.setDbTableFields(new DbDataField[] {
+				pkid, name,
+				schedulerField("DESCRIPTION", DbFieldType.NVARCHAR, 500, true),
+				schedulerField("ENABLED", DbFieldType.BOOLEAN, 0, false),
+				schedulerField("EXECUTOR_KEY", DbFieldType.NVARCHAR, 200, false),
+				schedulerField("PARAMS", DbFieldType.NVARCHAR, 4000, true),
+				schedulerField("SCHEDULE_TYPE", DbFieldType.NVARCHAR, 30, false),
+				schedulerField("START_DATE", DbFieldType.TIMESTAMP, 3, false),
+				schedulerField("END_DATE", DbFieldType.TIMESTAMP, 3, true),
+				schedulerField("TIME_ZONE", DbFieldType.NVARCHAR, 100, false),
+				schedulerField("CRON_EXPRESSION", DbFieldType.NVARCHAR, 255, true),
+				schedulerField("CALENDAR_FIELD", DbFieldType.NUMERIC, 3, true),
+				schedulerField("CALENDAR_AMOUNT", DbFieldType.NUMERIC, 5, true),
+				schedulerField("INTERVAL_SECONDS", DbFieldType.NUMERIC, 18, true),
+				schedulerField("INITIAL_DELAY_SECONDS", DbFieldType.NUMERIC, 18, true),
+				schedulerField("MISFIRE_POLICY", DbFieldType.NVARCHAR, 30, false),
+				schedulerField("RANDOM_DELAY_SECONDS", DbFieldType.NUMERIC, 18, true)
+		});
+		return dbt;
+	}
+
+	/** Build scheduler fields consistently with the repository metadata format. */
+	private static DbDataField schedulerField(String name, DbFieldType type, int size, boolean nullable) {
+		DbDataField field = new DbDataField();
+		field.setDbFieldName(name);
+		field.setDbFieldType(type);
+		if (size > 0)
+			field.setDbFieldSize(size);
+		if (type == DbFieldType.NUMERIC)
+			field.setDbFieldScale(0);
+		field.setIsNull(nullable);
+		field.setLabel_code(Sv.MASTER_REPO + Sv.DOT + "scheduler_" + name.toLowerCase(java.util.Locale.ROOT));
+		return field;
+	}
+
+	/**
+	 * Scheduler execution log.
+	 *
+	 * Every execution creates a NEW DbDataObject of
+	 * OBJECT_TYPE_SCHEDULER_LOG.
+	 *
+	 * The object's PARENT_ID points to the corresponding
+	 * OBJECT_TYPE_SCHEDULER object.
+	 *
+	 * This table is deliberately NOT a configuration table.
+	 */
+	private static DbDataTable getMasterSchedulerLog() {
+		DbDataTable dbt = new DbDataTable();
+
+		dbt.setDbTableName(
+				Sv.REPO_TABLE_NAME + "_scheduler_log");
+
+		dbt.setDbRepoName(Sv.MASTER_REPO_NAME);
+		dbt.setDbSchema(Sv.DEFAULT_SCHEMA);
+		dbt.setIsSystemTable(true);
+		dbt.setObjectId(
+				svCONST.OBJECT_TYPE_SCHEDULER_LOG);
+
+		dbt.setIsRepoTable(false);
+
+		/*
+		 * Unlike SVAROG_config_log, this is execution history.
+		 * We want multiple objects for the same scheduler.
+		 */
+		dbt.setIsConfigTable(false);
+		dbt.setParentName((Sv.REPO_TABLE_NAME + "_scheduler").toUpperCase(java.util.Locale.ROOT));
+
+		dbt.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ "scheduler_log");
+
+		dbt.setUse_cache(false);
+
+		/*
+		 * PKID
+		 */
+		DbDataField dbf1 = new DbDataField();
+
+		dbf1.setDbFieldName(Sv.PKID);
+		dbf1.setIsPrimaryKey(true);
+		dbf1.setDbFieldType(DbFieldType.NUMERIC);
+		dbf1.setDbFieldSize(18);
+		dbf1.setDbFieldScale(0);
+		dbf1.setIsNull(false);
+		dbf1.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ Sv.TABLE_META_PKID);
+
+		/*
+		 * SCHEDULED_TIME
+		 *
+		 * The time at which the execution was supposed to occur.
+		 */
+		DbDataField dbf2 = new DbDataField();
+
+		dbf2.setDbFieldName("SCHEDULED_TIME");
+		dbf2.setDbFieldType(DbFieldType.TIMESTAMP);
+		dbf2.setDbFieldSize(3);
+		dbf2.setIsNull(false);
+		dbf2.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ "scheduler_scheduled_time");
+
+		/*
+		 * EXECUTION_START
+		 */
+		DbDataField dbf3 = new DbDataField();
+
+		dbf3.setDbFieldName("EXECUTION_START");
+		dbf3.setDbFieldType(DbFieldType.TIMESTAMP);
+		dbf3.setDbFieldSize(3);
+		dbf3.setIsNull(false);
+		dbf3.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ "scheduler_execution_start");
+
+		/*
+		 * EXECUTION_END
+		 */
+		DbDataField dbf4 = new DbDataField();
+
+		dbf4.setDbFieldName("EXECUTION_END");
+		dbf4.setDbFieldType(DbFieldType.TIMESTAMP);
+		dbf4.setDbFieldSize(3);
+		dbf4.setIsNull(true);
+		dbf4.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ "scheduler_execution_end");
+
+		/*
+		 * IS_SUCCESSFUL
+		 *
+		 * Same concept used by SVAROG_config_log.
+		 */
+		DbDataField dbf5 = new DbDataField();
+
+		dbf5.setDbFieldName(Sv.IS_SUCCESSFUL);
+		dbf5.setDbFieldType(DbFieldType.BOOLEAN);
+		dbf5.setIsNull(true);
+		dbf5.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ Sv.IS_SUCCESSFUL.toLowerCase());
+
+		/*
+		 * EXECUTION_NODE
+		 *
+		 * Useful when Svarog is running in cluster mode.
+		 */
+		DbDataField dbf6 = new DbDataField();
+
+		dbf6.setDbFieldName("EXECUTION_NODE");
+		dbf6.setDbFieldType(DbFieldType.NVARCHAR);
+		dbf6.setDbFieldSize(200);
+		dbf6.setIsNull(true);
+		dbf6.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ "scheduler_execution_node");
+
+		/*
+		 * RESULT
+		 *
+		 * Optional short result/status returned by an execution.
+		 *
+		 * Full exception details are stored in EXECUTION_ERROR and STACK_TRACE.
+		 */
+		DbDataField dbf7 = new DbDataField();
+
+		dbf7.setDbFieldName("RESULT");
+		dbf7.setDbFieldType(DbFieldType.NVARCHAR);
+		dbf7.setDbFieldSize(1000);
+		dbf7.setIsNull(true);
+		dbf7.setLabel_code(
+				Sv.MASTER_REPO
+						+ Sv.DOT
+						+ "scheduler_result");
+
+		DbDataField[] dbTableFields =
+				new DbDataField[9];
+
+		dbTableFields[0] = dbf1;
+		dbTableFields[1] = dbf2;
+		dbTableFields[2] = dbf3;
+		dbTableFields[3] = dbf4;
+		dbTableFields[4] = dbf5;
+		dbTableFields[5] = dbf6;
+		dbTableFields[6] = dbf7;
+
+		dbTableFields[7] = schedulerField("EXECUTION_ERROR", DbFieldType.TEXT, 0, true);
+		dbTableFields[8] = schedulerField("STACK_TRACE", DbFieldType.TEXT, 0, true);
+
+		dbt.setDbTableFields(dbTableFields);
+
+		return dbt;
+	}
+	
+	
 	// table USER_PARAMS
 	private static DbDataTable getUserParams() {
 		DbDataTable dbt = new DbDataTable();
@@ -6028,6 +6265,12 @@ public class DbInit {
 		dbtList.add(addSortOrder(dbtt));
 
 		dbtt = getMasterExecutors();
+		dbtList.add(addSortOrder(dbtt));
+
+		dbtt = getMasterScheduler();
+		dbtList.add(addSortOrder(dbtt));
+
+		dbtt = getMasterSchedulerLog();
 		dbtList.add(addSortOrder(dbtt));
 
 		dbtt = getMasterCluster();

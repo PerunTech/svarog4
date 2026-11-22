@@ -230,6 +230,11 @@ public class Sv {
 	public static final String PERM = "PERM";
 	public static final String GEOM = "GEOM";
 	public static final String PARAM_TYPE = "PARAM_TYPE";
+	public static final String SCHEDULER_THREAD_COUNT = "SCHEDULER_THREAD_COUNT";
+	public static final Integer DEFAULT_SCHEDULER_THREAD_COUNT = 1;
+	public static final String SCHEDULER_RELOAD_INTERVAL_SECONDS = "SCHEDULER_RELOAD_INTERVAL_SECONDS";
+	public static final Integer DEFAULT_SCHEDULER_RELOAD_INTERVAL_SECONDS = 5;
+
 	public static final String SDI_SPIKE_MAX_ANGLE = "SDI_SPIKE_MAX_ANGLE";
 	public static final Double DEFAULT_SPIKE_MAX_ANGLE = 0.0;
 	/**

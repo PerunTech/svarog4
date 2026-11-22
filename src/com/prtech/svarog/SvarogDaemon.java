@@ -52,6 +52,30 @@ public class SvarogDaemon {
 
 	static ServiceTracker<?, ?> svcTracker = null;
 
+	private static SvScheduler scheduler;
+
+	/** Start one scheduler after the executor service tracker and bundles are ready. */
+	static synchronized void startScheduler() throws SvException {
+		if (scheduler != null)
+			return;
+		scheduler = new SvScheduler();
+		SvScheduler.setReloadRequested(true);
+		log4j.info("Svarog scheduler started");
+	}
+
+	/** Stop jobs before the cluster and executor services are taken down. */
+	static synchronized void stopScheduler() {
+		if (scheduler == null)
+			return;
+		try {
+			scheduler.stopAndAwaitTermination();
+		} finally {
+			scheduler = null;
+			SvScheduler.setReloadRequested(false);
+		}
+		log4j.info("Svarog scheduler stopped");
+	}
+
 	/**
 	 * The property name used to specify an URL to the system property file.
 	 **/
@@ -184,6 +208,7 @@ public class SvarogDaemon {
 		// Copy framework properties from the system properties.
 		SvarogDaemon.copySystemProperties(configProps);
 
+		int exitStatus = 0;
 		try {
 
 			List<SvActivator> list = new ArrayList<SvActivator>();
@@ -212,6 +237,7 @@ public class SvarogDaemon {
 			FrameworkEvent event = null;
 			// Start the OSGI framework.
 			osgiFramework.start();
+			startScheduler();
 
 			// Prepare the maintenance thread. If we are daemon we will run in
 			// this thread and the osgi Framework will do wait. So we dont wait
@@ -247,12 +273,13 @@ public class SvarogDaemon {
 
 			}
 			log4j.info("OSGI Framework stopped. Shutting down SvarogDaemon");
-			// Otherwise, exit.
-			System.exit(0);
 		} catch (Exception ex) {
-			log4j.info("Could not start OSGI framework!", ex);
-			System.exit(-1);
+			log4j.error("Svarog daemon failed", ex);
+			exitStatus = -1;
+		} finally {
+			stopScheduler();
 		}
+		System.exit(exitStatus);
 	}
 
 	/**
