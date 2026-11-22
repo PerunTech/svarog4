@@ -213,6 +213,10 @@ public final class svCONST {
 	
 	public static final long OBJECT_TYPE_WORKFLOW_PARAMS = MIN_WRITEABLE_OBJID + 65;
 	
+	// ID: OBJECT_TYPE_SCHEDULER
+	public static final long OBJECT_TYPE_SCHEDULER = MIN_WRITEABLE_OBJID + 66;	
+	public static final long OBJECT_TYPE_SCHEDULER_LOG = MIN_WRITEABLE_OBJID + 67;	
+	
 	/* SVAROG WELL KNOWN SECURITY IDs */
 	public static final String SID_NOBODY_UID = "S-1-0-0";
 	public static final String SID_EVERYONE_UID = "S-1-1-0";
