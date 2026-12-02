@@ -1392,7 +1392,7 @@ public class SvarogInstall {
 				int count = upgradeConfigurationRecords(dba.getItems(), dbt);
 				log4j.info("Upgraded " + count + " user configuration objects from: " + e.getKey());
 			} catch (Exception ex) {
-				log4j.error("Error parsing user configuration from: " + e.getKey(), e);
+				log4j.error("Error parsing user configuration from: " + e.getKey(), ex);
 			}
 		}
 
